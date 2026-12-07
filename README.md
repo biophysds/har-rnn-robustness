@@ -3,28 +3,52 @@
 Brandon Imhof and Michael Odemena  
 Data Analytics II (CS 6120), SUNY Old Westbury, Fall 2026
 
-A Streamlit application for exploring the effects of missing smartphone sensor observations on SimpleRNN, LSTM and GRU. The application uses the completed UCI HAR experiment and its saved PyTorch weights to classify real held-out sensor windows under random and continuous missingness. It also provides the original research tables, figures, statistical contrasts, training histories and supporting SVM results.
+## Research objective
+
+This study compares SimpleRNN, LSTM and GRU for human activity recognition when smartphone motion measurements are missing. The experiment examines the effects of recurrent architecture, missingness severity, temporal distribution of missing observations and training with incomplete sensor sequences.
+
+## Data and methods
+
+The UCI Human Activity Recognition Using Smartphones dataset contains 10,299 windows from 30 participants. Each window consists of 128 time steps and nine preprocessed acceleration and angular velocity channels. The original partition of 21 development and nine test participants is retained. Five development participants are held out during hyperparameter selection.
+
+Random loss and continuous gaps are simulated at 10%, 25%, 50% and 75% missingness, with complete sequences as the reference condition. Missing time steps are zero-filled after training-based standardization, with an additional availability indicator. Models are trained on either complete windows or a mixture of 50% complete and 50% corrupted windows. The three architectures have approximately equal parameter counts.
+
+Five training seeds and five masks per corrupted test condition yield 30 final RNNs and 1,230 RNN evaluations. Macro F1 is the primary metric. Statistical comparisons use 10,000 paired participant-level bootstrap resamples. Standard and gap-aware SVMs provide supporting benchmarks.
+
+## Findings
+
+- Clean-trained models exhibit similar average absolute macro F1 degradation (20.83–21.27 percentage points). The primary pairwise architecture intervals include zero.
+- Continuous gaps are more damaging at 10% and 25% missingness, whereas random loss is more damaging at 50% and 75% for clean-trained models.
+- Gap-augmented training improves average corrupted-data macro F1 by 18.63 percentage points (95% participant-bootstrap interval: 14.44–22.70).
+- At 75% random loss, mean GRU macro F1 increases from 21.80% with clean training to 85.33% with augmentation. Augmented LSTM and GRU exhibit less average absolute degradation than augmented SimpleRNN.
+- The original-feature SVM achieves 95.49% accuracy on complete inputs, comparable to the rounded 96% benchmark reported by Anguita et al. (2013). The validation and multiclass procedures differ.
+
+The results indicate that both the training strategy and the temporal arrangement of available measurements influence recognition performance. The study is limited to simulated missingness in preprocessed UCI HAR signals and nine independent test participants. Bootstrap intervals condition on the trained models and masks.
 
 ## Application
 
-- Overview and research questions
-- Dataset explorer: all 10,299 processed windows and 30 participants
-- Prediction lab: all 30 saved RNNs, original test masks or new simulated masks, class scores and an optional compatible CSV input
-- Results: robustness curves, three research questions, activity errors and SVM benchmarks
-- Statistical analysis: original paired participant-bootstrap intervals and sensitivity analysis
-- Training and computational benchmarks
-- Original research archive and literature discussion
+The Streamlit application includes a dataset explorer, live RNN inference on held-out sensor windows, comparisons of the three research questions, statistical analysis, training histories, computational benchmarks and a literature discussion. The prediction lab can reproduce archived masks or generate new masks for individual demonstrations. SVM results are available for comparison; live inference uses the recurrent networks.
 
-## Deployment
+## Repository and deployment
 
-Use `app.py` as the entry point and Python 3.12 on Streamlit Community Cloud. The app is CPU-only and requires no API credentials, external data downloads or retraining. Dependencies are listed in `requirements.txt`.
+- `app.py`: Streamlit interface
+- `research.py`: sensor preprocessing, mask construction and model inference
+- `artifacts/`: trained checkpoints, experimental outputs, processed sensor sequences and dataset documentation
+- `requirements.txt`: deployment dependencies
+- `.streamlit/config.toml`: application configuration
 
-## Research artifacts
+Deploy `app.py` using Python 3.12 on Streamlit Community Cloud. Inference runs on CPU using the saved PyTorch parameters. The training environment and experimental configuration are documented in `outputs.zip`. The application supports inference and examination of the results; reproducing the original training also requires the research notebook and original UCI dataset.
 
-The supplied `outputs.zip` and `checkpoints.zip` are retained unchanged. The two processed NPZ files and the original dataset documentation are copied unchanged from the research data archive. The complete processed dataset is available to the app; redundant original text signal files and the nested original dataset archive are not bundled. All seven SVM checkpoints are preserved, but SVM results are displayed from the original evaluation files rather than loading serialized scikit-learn models. Interactive displays calculate or format values in memory; source artifacts are read-only.
+## References
+
+- Anguita et al. (2013). [A Public Domain Dataset for Human Activity Recognition Using Smartphones](https://www.esann.org/sites/default/files/proceedings/legacy/es2013-84.pdf). ESANN, 437–442.
+- Reyes-Ortiz et al. (2013). [Human Activity Recognition Using Smartphones](https://doi.org/10.24432/C54S4K). UCI Machine Learning Repository.
+- Che et al. (2018). [Recurrent Neural Networks for Multivariate Time Series with Missing Values](https://doi.org/10.1038/s41598-018-24271-9). Scientific Reports, 8, 6085.
+- [A Method for Sensor-Based Activity Recognition in Missing Data Scenario](https://doi.org/10.3390/s20143811) (2020). Sensors, 20(14), 3811.
+- Xiao et al. (2024). [A hybrid deep approach to recognizing student activity and monitoring health physique based on accelerometer data from smartphones](https://doi.org/10.1038/s41598-024-63934-8). Scientific Reports, 14, 14006.
+- Liu et al. (2025). [Assessing the Impact of Sampling Irregularity in Time Series Data: Human Activity Recognition As A Case Study](https://doi.org/10.1109/PerComWorkshops65533.2025.00083). IEEE PerCom Workshops, 311–316.
+- Saha et al. (2025). [Activity and Subject Detection for UCI HAR Dataset with & without missing Sensor Data](https://arxiv.org/abs/2505.06730). Preprint.
 
 ## Data attribution
 
-Reyes-Ortiz, J., Anguita, D., Ghio, A., Oneto, L., and Parra, X. (2013). *Human Activity Recognition Using Smartphones* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C54S4K. The UCI repository lists the dataset under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The processed arrays were standardized for the research experiment and retain the original participant and activity labels. The original dataset README is included as `artifacts/README.txt`.
-
-The experimental findings apply to simulated missingness in filtered UCI HAR sequences and nine independent test participants. The application is a research demonstration, not a validated real-time activity or medical monitoring product.
+The sensor data originate from the UCI HAR dataset cited above. The processed arrays contain standardized signal windows and the original participant and activity labels. The current [UCI dataset listing](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) specifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), while the historical dataset README (`artifacts/README.txt`) contains earlier noncommercial-use wording. Both notices are retained for reference. This application is for academic research and demonstration, not commercial or medical use.

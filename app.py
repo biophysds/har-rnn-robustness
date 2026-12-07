@@ -79,7 +79,7 @@ def overview():
     v = s[(s.architecture=='GRU') & (s.strategy=='clean') & (s.pattern=='random') & (s.rate==75)].iloc[0]
     c.metric('Clean-trained GRU, same condition', f'{v.macro_f1*100:.2f}%')
     st.write('Without augmentation, the three RNNs exhibited similar absolute degradation; the primary architecture confidence intervals all included zero. With augmentation, LSTM and GRU retained more performance than SimpleRNN. Continuous gaps were more harmful at low missingness, but random loss was more harmful at high missingness for clean-trained models.')
-    st.info('Use the Prediction lab to run the saved networks on real test sequences. Results and statistics show the original experiment, not predictions from a single example.')
+    st.info('The Prediction lab illustrates individual held-out sequences. Population-level comparisons are reported separately in Research results and Statistical analysis.')
     st.subheader('Experimental protocol')
     st.markdown('''- 128 time steps, nine filtered motion channels, 50 Hz, six activities; 50% overlapping windows.
 - 21 development participants (16 training and five validation during tuning), nine held-out test participants.
@@ -113,12 +113,12 @@ def data_page():
         st.download_button('Download standardized window CSV',pd.DataFrame(z,columns=r.CHANNELS).to_csv(index=False),f'{part}_window_{idx}_standardized.csv','text/csv')
         p=r.preprocessing(); restored=z*p['final_std']+p['final_mean']
         st.download_button('Download lab-compatible CSV',pd.DataFrame(restored,columns=r.CHANNELS).to_csv(index=False),f'{part}_window_{idx}_preprocessed.csv','text/csv')
-        st.caption('The lab-compatible CSV reverses the saved standardization in memory, subject to floating-point rounding. Original files are unchanged.')
+        st.caption('The lab-compatible CSV contains preprocessed signals in their original units, reconstructed from the standardized values (subject to rounding).')
     else:
         st.warning('No matching windows in this partition.')
     st.subheader('Channel statistics (development data)')
     show_table(r.table('sensor_statistics'))
-    st.caption('Dataset: Reyes-Ortiz et al. (2013), UCI Machine Learning Repository, CC BY 4.0. The bundled standardized arrays are the unchanged files exported by the research notebook.')
+    st.caption('Dataset: Reyes-Ortiz et al. (2013), UCI Machine Learning Repository, CC BY 4.0. The displayed signals are standardized using the development partition statistics.')
     st.markdown('[Official dataset and documentation](https://doi.org/10.24432/C54S4K)')
 
 
@@ -186,7 +186,7 @@ def lab():
 
 
 def results():
-    header('Research results', 'Original exported metrics; interactive charts are generated from the saved tables.')
+    header('Research results', 'Classification performance under random loss and continuous gaps, averaged across training seeds and test masks.')
     s=r.table('performance_summary'); intervals=r.table('bootstrap_intervals','statistical_analysis')
     tab1,tab2,tab3,tab4=st.tabs(['Robustness curves','Research questions','Activity errors','SVM benchmarks'])
     with tab1:
@@ -265,19 +265,19 @@ def training():
         fig.add_trace(go.Scatter(x=d.epoch,y=d.train_loss,name=LABEL[strategy],mode='lines'))
     fig.update_layout(title='Training cross-entropy',xaxis_title='Epoch',yaxis_title='Loss'); chart(fig)
     d=r.table('computational_summary'); chart(px.bar(d,x='architecture',y='training_seconds',color='strategy',barmode='group',labels={'training_seconds':'Training seconds'})); show_table(d)
-    st.caption('Original timing measurements were taken on CPU. They are implementation- and hardware-specific, not measured on the deployed server.')
+    st.caption('Training and inference benchmarks use the original CPU environment, not the deployed server. The deployed inference library may differ from the training version.')
     show_table(r.table('computational_benchmarks'))
 
 
 def archive():
-    header('Research archive', 'The original output files are available without modification.')
+    header('Research archive', 'Figures, numerical results, model parameters and experimental metadata.')
     figpaths=[n for n in r.members() if n.startswith('outputs/figures/') and n.endswith('.png')]
     name=st.selectbox('Original figure',figpaths,format_func=lambda n:Path(n).stem.replace('_',' ')); st.image(r.read_member(name),caption=Path(name).name); st.download_button('Download original PNG',r.read_member(name),Path(name).name,'image/png'); pdf=name[:-4]+'.pdf'
     if pdf in r.members(): st.download_button('Download original PDF figure',r.read_member(pdf),Path(pdf).name,'application/pdf')
     tables=[n for n in r.members() if n.endswith('.csv') and '/training_history/' not in n]; selected=st.selectbox('Original table',tables,format_func=lambda n:n.removeprefix('outputs/'))
     raw=r.read_member(selected); show_table(pd.read_csv(io.BytesIO(raw))); st.download_button('Download original CSV',raw,Path(selected).name,'text/csv')
     st.subheader('Experiment metadata'); st.json(QC,expanded=False); st.json(CFG,expanded=False)
-    st.caption('The original run used a protocol-version fingerprint rather than a hash of the renamed notebook. The saved output manifest and model checkpoints are retained as supplied.')
+    st.caption('The experiment records its configuration, dataset hash and artifact checksums. The code fingerprint records the protocol version rather than a hash of the executed notebook.')
     st.download_button('Download original outputs.zip',(r.ART/'outputs.zip').read_bytes(),'outputs.zip','application/zip')
     st.download_button('Download original checkpoints.zip',(r.ART/'checkpoints.zip').read_bytes(),'checkpoints.zip','application/zip')
 
@@ -294,13 +294,28 @@ def literature():
 - [A Method for Sensor-Based Activity Recognition in Missing Data Scenario (2020)](https://doi.org/10.3390/s20143811). Precedent for training classifiers on incomplete data.
 
 ### Contextual benchmark
-Anguita et al. report about 96% accuracy on the original UCI HAR test partition. The experiment's RBF SVM achieves comparable accuracy, but uses different validation and multiclass procedures. This is not an exact replication.''')
-    d=r.table('performance_summary'); d=d[d.rate==0][['architecture','strategy','accuracy','macro_f1']]; show_table(percent(d,['accuracy','macro_f1']))
+Anguita et al. report about 96% accuracy on the original UCI HAR test partition. The RBF SVM in this study uses the same 561 engineered features and official test partition, but participant-based validation and one-versus-one classification instead of the published validation and one-versus-all procedure. The benchmark is comparable, not an exact replication.''')
+    d=r.table('performance_summary'); d=d[d.rate==0][['architecture','strategy','accuracy','macro_f1']]
+    svm=d[d.architecture=='SVM-original'].iloc[0]
+    show_table(pd.DataFrame([
+        {'Study': 'Anguita et al. (2013)', 'Accuracy (%)': 96.0, 'Protocol': 'Published rounded accuracy; original SVM'},
+        {'Study': 'This study', 'Accuracy (%)': round(100*svm.accuracy,2), 'Protocol': 'RBF SVM; participant-based validation'}
+    ]))
+    st.caption('The published accuracy is rounded; the difference is descriptive and not a statistical comparison.')
+    st.subheader('Complete-data model performance')
+    show_table(percent(d,['accuracy','macro_f1']).rename(columns={'accuracy':'Accuracy (%)','macro_f1':'Macro F1 (%)'}))
+    st.subheader('Research extension')
+    show_table(pd.DataFrame([
+        {'Reference':'Anguita et al. (2013)', 'Published focus':'SVM activity classification', 'Extension':'Recurrent classifiers and robustness under temporal missingness'},
+        {'Reference':'Liu et al. (2025)', 'Published focus':'Sampling irregularity and random observation loss', 'Extension':'Matched random and continuous gaps; clean versus gap-augmented training'},
+        {'Reference':'Saha et al. (2025), preprint', 'Published focus':'LSTM and missing-data imputation', 'Extension':'Three recurrent architectures; recognition without reconstructing missing signals'},
+        {'Reference':'Che et al. (2018)', 'Published focus':'Missingness-aware recurrent models', 'Extension':'Common zero-fill and availability indicator across conventional RNNs'}
+    ]))
     st.subheader('Relative performance loss (supplementary descriptive comparison)')
     d=r.table('architecture_average_degradation').copy(); d['relative_loss_percent']=100*d.average_degradation/d.clean_f1; show_table(d[['architecture','strategy','relative_loss_percent']].round(2))
-    st.caption('Calculated in memory from the archived mean F1 values using relative loss = (clean − corrupted) / clean × 100. This is descriptive, not a new bootstrap analysis or a direct comparison of different datasets.')
+    st.caption('Relative loss follows Liu et al. (2025): (clean F1 − corrupted F1) / clean F1 × 100. Here the calculation uses mean F1 across the eight corrupted conditions and the corresponding mean clean F1. This is a supplementary descriptive comparison; no relative-loss confidence intervals are estimated.')
     st.markdown('''### Conclusions
-The experiment finds that gating alone does not establish greater robustness to missing observations. Gap-augmented LSTM and GRU lose less performance than augmented SimpleRNN, and the average advantage of GRU over LSTM is not statistically distinguishable in degradation. Random loss becomes more harmful than continuous gaps at high missingness for clean-trained models. Gap augmentation improves recognition substantially without an observed reduction in mean complete-data performance.
+For clean-trained models, the three primary pairwise confidence intervals for absolute degradation include zero; the study does not establish a robustness advantage from gating alone. Gap-augmented LSTM and GRU lose less performance than augmented SimpleRNN, and the average advantage of GRU over LSTM is not statistically distinguishable in degradation. Random loss becomes more harmful than continuous gaps at high missingness for clean-trained models. Gap augmentation improves recognition substantially without an observed reduction in mean complete-data performance.
 
 ### Limitations
 The test dataset has nine independent participants and overlapping windows. Missingness is simulated after signal filtering and removes every signal channel at selected time steps. Augmentation exposes the networks to the same types and rates of missingness tested, although test participants and mask realizations are independent of training. Equal parameter counts do not imply equal capacity. The clean-trained availability flag is constant during training. This experiment does not compare directly with imputation or GRU-D. Statistical intervals condition on the trained models and masks. The findings are specific to the UCI HAR dataset and experimental protocol.''')
@@ -312,5 +327,5 @@ with st.sidebar:
     st.caption('Smartphone motion · missing sensor data')
     page=st.radio('Research navigation',list(PAGES))
     st.divider(); st.caption(f"Experiment {CFG['run_id']} · {QC['status']}")
-    st.caption('Saved outputs and trained weights · no external API')
+    st.caption('Six activities · three recurrent architectures')
 PAGES[page]()
