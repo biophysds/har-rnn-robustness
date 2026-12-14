@@ -3,6 +3,8 @@
 Brandon Imhof and Michael Odemena  
 Data Analytics II (CS 6120), SUNY Old Westbury, Fall 2026
 
+[Live research application](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/)
+
 ## Research objective
 
 This study compares SimpleRNN, LSTM and GRU for human activity recognition when smartphone motion measurements are missing. The experiment examines the effects of recurrent architecture, missingness severity, temporal distribution of missing observations and training with incomplete sensor sequences.
@@ -27,17 +29,53 @@ The results indicate that both the training strategy and the temporal arrangemen
 
 ## Application
 
-The Streamlit application includes a dataset explorer, live RNN inference on held-out sensor windows, comparisons of the three research questions, statistical analysis, training histories, computational benchmarks and a literature discussion. The prediction lab can reproduce archived masks or generate new masks for individual demonstrations. SVM results are available for comparison; live inference uses the recurrent networks.
+The application is both a guided research presentation and an independent interactive study. Twelve numbered chapters cover the motivation, questions, dataset, preprocessing, models, experimental design, three research questions, literature comparison and conclusions. Each chapter has a direct URL using `?chapter=` and Previous/Next navigation. Independent exploration includes dataset windows, model performance, activity errors, statistical contrasts and computational benchmarks.
+
+The guided laboratory uses selected held-out examples and original test masks, including a case where augmentation improves classification and a case where the augmented model fails. The custom laboratory accepts held-out windows or a compatible 128 × 9 CSV before standardization. It compares actual predictions from the six architecture/training combinations at the selected seed. Uploaded CSVs are processed temporarily by the server; no training, repository writes or external API calls occur. Softmax scores are not calibrated probabilities. Individual examples do not measure aggregate accuracy.
+
+### Presentation links
+
+| PowerPoint topic | Chapter |
+|---|---|
+| Title and overview | [Overview](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=overview) |
+| Introduction | [Background](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=background) |
+| Questions and hypotheses | [Questions](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=questions) |
+| Dataset and EDA | [Dataset](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=dataset) |
+| Preprocessing | [Preprocessing](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=preprocessing) |
+| Models | [Models](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=models) |
+| Experimental design | [Methodology](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=methodology) |
+| RQ1 | [Architecture robustness](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=rq1) |
+| RQ2 | [Missingness patterns](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=rq2) |
+| RQ3 | [Gap-augmented training](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=rq3) |
+| Published comparisons | [Literature comparison](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=comparison) |
+| Conclusions | [Conclusions](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=conclusions) |
+| Demonstration | [Guided lab](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=guided-lab) |
+| References | [References and reproducibility](https://har-rnn-robustness-te3vnozbmymrpouxqhcmir.streamlit.app/?chapter=references) |
 
 ## Repository and deployment
 
-- `app.py`: Streamlit interface
-- `research.py`: sensor preprocessing, mask construction and model inference
-- `artifacts/`: trained checkpoints, experimental outputs, processed sensor sequences and dataset documentation
-- `requirements.txt`: deployment dependencies
-- `.streamlit/config.toml`: application configuration
+- `app.py`: navigation and application entry point
+- `research.py`: data loading, mask construction and inference
+- `src/story.py`: guided research chapters
+- `src/explore.py`: exploratory charts, statistical analysis and benchmarks
+- `src/laboratory.py`: guided and custom inference
+- `src/methods.py`: methods, references, artifact library and integrity checks
+- `artifacts/`: original output archive, checkpoints, processed sequences and dataset documentation
+- `tests/test_research.py`: artifact and inference checks
+- `requirements.txt`, `.streamlit/config.toml`: deployment configuration
 
-Deploy `app.py` using Python 3.12 on Streamlit Community Cloud. Inference runs on CPU using the saved PyTorch parameters. The training environment and experimental configuration are documented in `outputs.zip`. The application supports inference and examination of the results; reproducing the original training also requires the research notebook and original UCI dataset.
+Deploy `app.py` with Python 3.12 on Streamlit Community Cloud. For local execution:
+
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Run research checks with `python -m unittest discover -s tests -v`. The training environment and deployed inference environment differ; the inference checks compare predictions against the saved experiment.
+
+## Research integrity and reproducibility
+
+The application uses run `057bcb09d71bb44e`. The original `outputs.zip`, `checkpoints.zip`, processed arrays and dataset documentation remain unchanged. The original notebook's 285-entry manifest is checked at application startup. Additional charts and relative-loss ratios are derived in memory, not written to the research files. The archive allows downloading individual original files and full original archives. The original SVM checkpoints are included, but live inference is limited to the RNNs. The full original source dataset and executed training notebook are maintained separately; reproducing training requires both. The stored code fingerprint records the protocol version, not the executed notebook's hash.
 
 ## References
 
