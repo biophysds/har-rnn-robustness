@@ -1,61 +1,68 @@
 import streamlit as st
 import torch
-import research as r
-from src import story, explore, laboratory, methods
+from src import story, explore, laboratory, methods, layout
 
-st.set_page_config(page_title='HAR | Recurrent Network Robustness',page_icon='📈',layout='wide',initial_sidebar_state='expanded')
+st.set_page_config(page_title='HAR Research | RNN Robustness', layout='wide', initial_sidebar_state='expanded')
 torch.set_num_threads(2)
 
-CHAPTERS=story.CHAPTERS
-GROUPS=[('Guided research presentation',CHAPTERS),('Interactive exploration',[
-    ('data-explorer','Dataset explorer'),('performance','Model performance explorer'),('errors','Activity classification errors'),('statistics','Statistical analysis'),('training','Training and computational efficiency')]),('Experimental laboratory',[
-    ('guided-lab','Guided model demonstration'),('lab','Custom prediction lab')]),('Research documentation',[
-    ('methods','Data, methods and code'),('archive','Research artifact library'),('references','References and reproducibility')])]
-VIEWS={**story.VIEWS,'data-explorer':explore.data_page,'performance':explore.results,'errors':explore.activity_errors,'statistics':explore.statistics,'training':explore.training,'guided-lab':laboratory.guided,'lab':laboratory.custom,'methods':methods.methods,'archive':methods.library,'references':methods.references}
-PAGES=[slug for _,entries in GROUPS for slug,_ in entries]
-LABELS={slug:label for _,entries in GROUPS for slug,label in entries}
-GROUP_FOR={slug:group for group,entries in GROUPS for slug,_ in entries}
+GROUPS = {
+    'Introduction': [('overview', '01. Overview'), ('background', '02. Background'), ('questions', '03. Research questions')],
+    'Data and methods': [('dataset', '04. Dataset and EDA'), ('preprocessing', '05. Preprocessing'), ('models', '06. Models'), ('methodology', '07. Experimental design')],
+    'Research results': [('rq1', '08. Architecture robustness'), ('rq2', '09. Missingness patterns'), ('rq3', '10. Augmented training'), ('comparison', '11. Literature comparison'), ('conclusions', '12. Conclusions')],
+    'Interactive exploration': [('data-explorer', 'Dataset explorer'), ('performance', 'Model performance'), ('errors', 'Classification errors'), ('statistics', 'Statistical analysis'), ('training', 'Training and efficiency')],
+    'Model laboratory': [('guided-lab', 'Guided demonstration'), ('lab', 'Custom prediction')],
+    'Documentation': [('methods', 'Data, methods and code'), ('archive', 'Research files'), ('references', 'References')],
+}
+VIEWS = {**story.VIEWS, 'data-explorer': explore.data_page, 'performance': explore.results,
+         'errors': explore.activity_errors, 'statistics': explore.statistics, 'training': explore.training,
+         'guided-lab': laboratory.guided, 'lab': laboratory.custom, 'methods': methods.methods,
+         'archive': methods.library, 'references': methods.references}
+CHAPTERS = list(story.VIEWS)
+LABELS = dict(entry for entries in GROUPS.values() for entry in entries)
 
+pages = {slug: st.Page(view, title=LABELS[slug], url_path=slug, default=slug == 'overview')
+         for slug, view in VIEWS.items()}
+nav = st.navigation({group: [pages[slug] for slug, _ in entries] for group, entries in GROUPS.items()},
+                    position='sidebar', expanded=True)
+current = nav.url_path or 'overview'
+# Older presentation links used the chapter query parameter instead of a page path.
+legacy = st.query_params.get('chapter')
+if legacy is not None:
+    del st.query_params['chapter']
+    target = legacy if legacy in pages else 'overview'
+    if target != current:
+        st.switch_page(pages[target])
 
-def navigate(slug):
-    st.query_params['chapter']=slug
-    st.session_state['chapter_menu']=slug
-
-
-def menu_changed():
-    st.query_params['chapter']=st.session_state['chapter_menu']
-
-
-def label(slug):
-    if slug in story.VIEWS: return f'{PAGES.index(slug)+1:02d}. {LABELS[slug]}'
-    return LABELS[slug]
-
-
-page=st.query_params.get('chapter','overview')
-if page not in VIEWS: page='overview'
-if st.session_state.get('chapter_menu')!=page: st.session_state['chapter_menu']=page
+layout.apply_style()
 with st.sidebar:
-    st.title('HAR / RNN')
-    st.caption('Brandon Imhof and Michael Odemena · CS 6120 · SUNY Old Westbury')
-    st.markdown('**Research navigation**')
-    st.radio('Select a section',PAGES,format_func=lambda p:f'{GROUP_FOR[p]} / {label(p)}' if p==PAGES[0] or GROUP_FOR[p]!=GROUP_FOR[PAGES[PAGES.index(p)-1]] else label(p),key='chapter_menu',on_change=menu_changed,label_visibility='collapsed')
-    st.caption('Use Previous / Next to follow the research. The URL links to the current section.')
-    st.divider(); st.caption(f'Experiment {r.metadata("experiment_config")["run_id"]}')
-    st.markdown('[GitHub repository](https://github.com/biophysds/har-rnn-robustness)')
+    st.divider()
+    st.markdown('**HAR Research**')
+    st.caption('Data Analytics II · Fall 2026')
+    st.markdown('[Research repository](https://github.com/biophysds/har-rnn-robustness)')
 
-n,errors=methods.verify()
+_, errors = methods.verify()
 if errors:
-    st.error('Research artifact verification failed. Results are not displayed.'); st.stop()
-if page in story.VIEWS:
-    st.caption(f'Guided research · Chapter {PAGES.index(page)+1} of {len(CHAPTERS)}')
-    st.progress((PAGES.index(page)+1)/len(CHAPTERS))
-VIEWS[page]()
-st.divider()
-if page in story.VIEWS:
-    i=PAGES.index(page); left,right=st.columns(2)
-    if i>0: left.button('← Previous: '+LABELS[PAGES[i-1]],on_click=navigate,args=(PAGES[i-1],),key='prev_chapter')
-    target=PAGES[i+1] if i+1<len(CHAPTERS) else 'guided-lab'
-    right.button('Next: '+LABELS[target]+' →',on_click=navigate,args=(target,),type='primary',key='next_chapter')
+    st.error('Research artifact verification failed. Results are not displayed.')
+    st.stop()
+
+if current in CHAPTERS:
+    index = CHAPTERS.index(current)
+    st.caption(f'RESEARCH PRESENTATION · {index + 1:02d} / {len(CHAPTERS)}')
+    st.progress((index + 1) / len(CHAPTERS))
 else:
-    st.button('Return to research overview',on_click=navigate,args=('overview',),key='return_overview')
-st.caption('UCI Human Activity Recognition Using Smartphones · Research & Innovation Showcase · Fall 2026')
+    group = next(group for group, entries in GROUPS.items() if current in dict(entries))
+    st.caption(group.upper())
+
+nav.run()
+st.divider()
+if current in CHAPTERS:
+    index = CHAPTERS.index(current)
+    left, right = st.columns(2)
+    if index:
+        previous = CHAPTERS[index - 1]
+        left.page_link(pages[previous], label='← ' + LABELS[previous])
+    following = CHAPTERS[index + 1] if index + 1 < len(CHAPTERS) else 'guided-lab'
+    right.page_link(pages[following], label=LABELS[following] + ' →')
+else:
+    st.page_link(pages['overview'], label='← Research overview')
+st.caption('UCI Human Activity Recognition Using Smartphones · SUNY Old Westbury · Fall 2026')

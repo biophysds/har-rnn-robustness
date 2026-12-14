@@ -37,6 +37,7 @@ def compare(z, mask, seed, truth=None, j=None, idx=None):
 
 
 def display_comparison(rows, probabilities, arch, strategy):
+    st.markdown('**Predicted activities across all six configurations**')
     show_table(pd.DataFrame(rows))
     if any(row.get('Matches saved') is False for row in rows):
         st.warning('A live prediction differs from the archived label. The original result remains unchanged. Library/CPU numerical differences may affect inference.')
@@ -56,14 +57,16 @@ def guided():
         '4 · Same window, continuous gap (75%)':(good,'continuous',75),
         '5 · An augmented-model failure (75% random)':(bad,'random',75),
     }
-    case=st.radio('Demonstration case',list(choices),key='guided_case')
+    case=st.selectbox('Demonstration case',list(choices),key='guided_case')
     idx,pattern,rate=choices[case]; seed=11; mask_seed=1021
     j=0 if rate==0 else int(np.flatnonzero((m['pattern']==pattern)&(m['rate']==rate)&(m['mask_seed']==mask_seed))[0])
     z=seq['test'][idx]; truth=int(seq['test_labels'][idx]); mask=m['masks'][j,idx]
     a,b,c=st.columns(3); a.metric('True activity',r.CLASSES[truth]); b.metric('Observed steps',f'{mask.sum()}/128'); c.metric('Held-out participant',int(seq['test_subjects'][idx]))
     st.caption(f'Test window {idx} (zero-based), training seed {seed}, mask seed {mask_seed if rate else "not applicable"}.')
+    st.subheader('Sensor observations')
     signal_plot(z,mask)
     st.write('Cases 1–4 use the same recording and training seed, changing only the availability mask. Case 5 demonstrates an incorrect augmented GRU prediction. The selected cases are illustrative; aggregate results appear in the research chapters.')
+    st.subheader('Model predictions')
     signature=(idx,j,seed)
     if st.button('Run all six model configurations',key='guided_run',type='primary'):
         st.session_state['guided_result']=(signature,compare(z,mask,seed,truth,j,idx))
@@ -78,6 +81,7 @@ def guided():
 def custom():
     st.title('Custom prediction laboratory')
     st.write('Experiment with real held-out sequences or supply a compatible CSV. The trained models are used for inference only; no training or changes to research files occur.')
+    st.subheader('1. Select a sensor window')
     seq=r.sequences(); m=r.masks()
     mode=st.radio('Input source',['Held-out test recording','Upload compatible CSV'],horizontal=True,key='custom_mode')
     idx=None; truth=None; z=None; upload_id=None
@@ -104,6 +108,7 @@ def custom():
         except (ValueError,TypeError,OverflowError,pd.errors.ParserError) as e:
             st.error(str(e)); return
         mask_source='New simulated mask'
+    st.subheader('2. Configure missingness')
     c1,c2,c3=st.columns(3)
     pattern=c1.radio('Missingness pattern',['random','continuous'],key='custom_pattern')
     if mask_source=='Original experiment':
@@ -115,7 +120,9 @@ def custom():
     seed=st.selectbox('Training seed',SEEDS,key='custom_training_seed')
     st.write(f'Observed time steps: **{mask.sum()}/128** · Missing: **{(~mask).sum()}/128**')
     if truth is not None: st.write(f'True activity: **{r.CLASSES[truth]}** (not supplied to the model).')
+    st.subheader('Sensor observations')
     signal_plot(z,mask)
+    st.subheader('3. Run and compare models')
     signature=(idx,upload_id,j,pattern,rate,int(mask_seed),seed)
     if st.button('Run all six model configurations',key='custom_run',type='primary'):
         st.session_state['custom_result']=(signature,compare(z,mask,seed,truth,j,idx))

@@ -52,7 +52,8 @@ def references():
     cfg=r.metadata('experiment_config'); qc=r.metadata('quality_control')
     st.subheader('Final research experiment'); st.write(f'Run ID: `{cfg["run_id"]}`. Dataset SHA-256: `{cfg["dataset_sha256"]}`.')
     st.caption('The code_hash field records the protocol version rather than the executed notebook hash. The archived outputs and final checkpoints are retained exactly.')
-    st.json(qc,expanded=False)
+    with st.expander('Quality control results'):
+        st.json(qc,expanded=False)
     with st.expander('Training environment and settings'): st.json(cfg,expanded=False)
     n,errors=verify(); st.metric('Manifest-listed files matching original checksums',f'{n-len(errors)}/{n}')
     if errors: st.error('Integrity mismatch: '+', '.join(errors))
@@ -62,8 +63,17 @@ def references():
 
 
 def library():
-    archive()
-    st.subheader('Complete file library')
+    st.title('Research artifact library')
+    st.write('Browse original figures, tables, checkpoints and processed arrays from the completed experiment.')
+    previews, files_tab = st.tabs(['Figures and tables', 'Complete file library'])
+    with previews:
+        archive()
+    with files_tab:
+        file_library()
+
+
+def file_library():
+    st.subheader('Original archive members')
     choice=st.radio('Archive',['outputs.zip','checkpoints.zip'],horizontal=True,key='library_archive')
     files=r.members(choice); selected=st.selectbox('Original file',files,key='library_member')
     raw=r.read_member(selected,choice); st.caption(f'{len(raw):,} bytes · SHA-256: {hashlib.sha256(raw).hexdigest()}')
