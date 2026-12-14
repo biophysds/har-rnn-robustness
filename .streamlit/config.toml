@@ -4,6 +4,11 @@ primaryColor = "#246C80"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F2F6F8"
 textColor = "#172B39"
+font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#F2F6F8"
+secondaryBackgroundColor = "#FFFFFF"
 
 [server]
 maxUploadSize = 2
